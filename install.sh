@@ -315,11 +315,11 @@ merge_settings_to_temp() {
       end;
     . as $root
     | (($root.hooks // {}) | to_entries | map(.value = scrub_event(.value)) | from_entries) as $cleaned
-    | reduce ($xq | to_entries[]) as $e ($cleaned;
+    | ($cleaned | reduce ($xq | to_entries[]) as $e (.;
         .[$e.key] = ((if .[$e.key] then .[$e.key] else [] end) + $e.value)
-      ) as $merged
+      )) as $merged
     | $root | .hooks = $merged
-  ' <<<"$base" >"$tmp_out"
+  ' <<<"$base" >"$tmp_out" || error 'failed to merge hooks into .claude/settings.json'
   printf '%s' "$tmp_out"
 }
 
