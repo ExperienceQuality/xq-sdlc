@@ -26,7 +26,7 @@ Before coding, confirm still valid per [docs/artifacts.md](docs/artifacts.md):
 |-------|------------------|
 | `spec.md` still `approved` | Set spec to `draft`, **stop**, explain upstream |
 | Single-repo intent still `approved` | **stop** |
-| Cross-repo: parent intent + shared spec + sub-spec still `approved` | **stop** |
+| Cross-repo: parent intent + shared spec comment + this repo’s sub-spec still `approved` | If parent intent or shared spec is not `approved`, set sub-spec to `draft` and **stop** |
 
 If `plan.md` is missing or empty steps, **stop** and ask the person to run **plan**.
 

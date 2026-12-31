@@ -1,6 +1,6 @@
 ---
 name: intent
-description: Draft feature intent for xq-sdlc — ask which repos are touched, then single-repo intent.md and summary.md or hand off cross-repo. Use at the start of Plan when turning an idea into an approved intent.
+description: Draft feature intent for xq-sdlc — ask which repos are touched, then single-repo intent.md and summary.md or cross-repo parent issue in parent_repo. Use at the start of Plan when turning an idea into an approved intent.
 ---
 
 # intent
@@ -32,7 +32,7 @@ Ask exactly:
 | Answer | Path |
 |--------|------|
 | **Only this repo** (one repo named, or clearly “this repo only”) | [Single-repo workflow](#single-repo-workflow) below |
-| **Two or more repos** | [Cross-repo handoff](#cross-repo-handoff) below |
+| **Two or more repos** | [Cross-repo workflow](#cross-repo-workflow) below |
 
 If the answer is ambiguous (e.g. “maybe two repos”), ask a short follow-up until the list is explicit.
 
@@ -53,17 +53,76 @@ If the answer is ambiguous (e.g. “maybe two repos”), ask a short follow-up u
 
 6. **Exploration** — For open-ended product or UX exploration before intent is stable, prefer Anthropic’s **feature-dev** plugin (`feature-dev`) instead of expanding this skill; return here to capture the result in `intent.md`.
 
-## Cross-repo handoff
+## Cross-repo workflow
 
-Do **not** create `intent.md` on disk for cross-repo features (intent lives on the parent issue body per #8).
+Do **not** create `intent.md` on disk for cross-repo features (intent lives on the parent issue body per [docs/artifacts.md](docs/artifacts.md)). Do **not** create or edit the shared spec comment (`<!-- xq-sdlc:spec -->`); the **spec** skill writes that after parent intent is approved.
 
-1. Collect from the person: feature slug, the **exact** repo list they already gave, and enough narrative for intent sections.
-2. Read `parent_repo` from `.xq-sdlc/config.yml` (default `ExperienceQuality/.github`).
-3. **Stop** this skill and hand off to the cross-repo intent flow — **issue #17** (not implemented in v1 yet). Tell the person:
-   - A parent issue will be created/updated in `parent_repo` using template `.claude/xq-sdlc/templates/parent-issue.md`.
-   - Intent YAML on the issue body holds `feature`, `repos`, and `status` (only David sets `approved` on parent intent).
-   - After #17 ships, run that skill with the repo list unchanged.
-4. If this repo is one of the listed participants, you may still create or update **only** `intent/<feature-slug>/summary.md` for **this repo’s slice** (link to the parent issue URL in Decisions/Open), without writing `intent.md` here.
+Use the **exact** repo list from Step 1 only — never infer, add, or reorder repos. If updating an existing parent issue, keep the same slug and repo list unless the person directs otherwise.
+
+### 1 — Collect content
+
+- **Feature slug** — kebab-case; same slug in every participating repo’s `intent/<feature-slug>/` paths.
+- **Repo list** — copy verbatim from the person’s answer (e.g. `ExperienceQuality/xq-sdlc`).
+- **Intent narrative** — enough to fill Problem, Who is affected, Desired outcome, Constraints, Open questions.
+- **Parent issue** — if continuing an existing feature, get the parent issue number or URL from the person or from `summary.md`; otherwise you will create a new issue after confirmation.
+
+### 2 — Draft parent issue body
+
+Read `.claude/xq-sdlc/templates/parent-issue.md`. Produce the issue **body** (intent only):
+
+- YAML: `feature`, `repos` (exact list), `status: draft` (never `approved` — only David sets `approved` on parent intent).
+- Markdown sections from the template; no spec text, no summary sections in the body.
+
+### 3 — Draft initial summary comment
+
+Read `.claude/xq-sdlc/templates/parent-summary-comment.md`. Produce comment text whose **first line** is exactly:
+
+```text
+<!-- xq-sdlc:summary -->
+```
+
+Then the four sections for the **whole feature** (`# <feature-slug>: current state`, `Decisions in force`, `Done`, `Open`, `Next`). No approval YAML on the summary.
+
+### 4 — Show drafts and wait
+
+Present both drafts to the person. Ask them to confirm before anything is posted to GitHub, or whether they prefer file-only drafts.
+
+**Wait** for explicit confirmation. Do not create the issue, post comments, or push remote file changes until they agree (or ask for file-only output).
+
+### 5 — Publish to `parent_repo`
+
+Read `parent_repo` from `.xq-sdlc/config.yml` (default `ExperienceQuality/.github`). Use GitHub CLI (`gh`) or GitHub MCP tools.
+
+| Action | Rule |
+|--------|------|
+| **New parent issue** | Create issue in `parent_repo` with the drafted body only (intent + YAML). Record issue number `N` and URL. |
+| **Existing parent issue** | Update issue body by number only if the person confirmed edit; if body was `approved`, reset `status: draft` in the same edit when content changes. |
+| **Summary comment** | Post one new comment with the drafted summary (marker first line). If a summary comment already exists, **edit in place** by comment ID per [Finding comments](docs/artifacts.md#finding-and-editing-comments-skills); duplicate markers → **stop** and ask David to resolve. |
+
+**Failure handling**
+
+- If issue creation **and** comment post both fail (auth, network, permissions): write drafts under `intent/<feature-slug>/`:
+  - `draft-parent-issue-body.md` — body only, ready to paste.
+  - `draft-parent-summary-comment.md` — full comment text including marker.
+  Explain that the person can create/post manually or fix access and re-run.
+- If the issue was **created** but posting the summary comment **failed**: tell the person the issue URL and number; do **not** create a second issue. Leave `draft-parent-summary-comment.md` and instructions to post or re-run summary step only.
+
+Do **not** write `<!-- xq-sdlc:spec -->` in this skill.
+
+### 6 — Per-repo `summary.md`
+
+For **each** repo in the parent intent list, ensure `intent/<feature-slug>/summary.md` exists with **no** approval frontmatter and a link to `ExperienceQuality/.github#N` (or full issue URL) in **Decisions in force** or **Open**.
+
+| Repo | How |
+|------|-----|
+| **Current repo** (skill workspace) | Create or rewrite `intent/<feature-slug>/summary.md` locally. |
+| **Other listed repos** | Prefer a local checkout if the person points to one; else read/create `intent/<feature-slug>/summary.md` via GitHub API on that repo. On read/write failure, record the repo in **Open** on this repo’s `summary.md` and tell the person that repo still needs a summary file. |
+
+Use the [summary format](#summary-format); cover **only that repo’s slice** of the feature.
+
+### 7 — Handoff
+
+Set parent intent YAML to `status: in-review` on the issue body when the person is ready for review (you may draft that edit; never set `approved`). Tell them **David** must set `status: approved` with `approved_by` / `approved_at` on the parent body before the **spec** skill writes the shared spec comment.
 
 ## Summary format
 
@@ -79,12 +138,13 @@ Do **not** create `intent.md` on disk for cross-repo features (intent lives on t
 ## Next
 ```
 
-Keep under ~40 lines total. Update **Decisions in force** and **Next** when handing off (e.g. “awaiting intent approval”, or “cross-repo: waiting for parent intent via #17”).
+Keep under ~40 lines total. Update **Decisions in force** and **Next** when handing off (e.g. “awaiting parent intent approval”, “parent: ExperienceQuality/.github#N”).
 
 ## Out of scope
 
 - Writing `spec.md`, `plan.md`, or code.
-- Creating or editing parent issues, shared spec comments, or sub-specs (#17, #14 cross-repo automation beyond handoff).
+- Shared spec comments, sub-specs, or **spec-check** (other skills).
+- Editing files in `ExperienceQuality/.github` except via GitHub issue/comment APIs on `parent_repo`.
 - Setting `status: approved` on any artifact.
 
 ## Reference

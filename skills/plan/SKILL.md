@@ -15,7 +15,7 @@ Set `status` to `draft` or `in-review` only — **never** `approved`. A person a
 
 ## Prerequisites
 
-- Feature slug and `intent/<feature-slug>/spec.md` present (or cross-repo sub-spec in this repo when #18 applies).
+- Feature slug and `intent/<feature-slug>/spec.md` present (cross-repo: sub-spec with `parent:` set).
 - **setup** skill has filled `.xq-sdlc/config.yml` commands (for verification ideas).
 
 ## Upstream gate (mandatory)
@@ -29,8 +29,11 @@ Before writing or updating `plan.md`, verify approvals:
 
 If any upstream artifact is not `approved`:
 
-1. Set this repo’s `spec.md` to `status: draft` if upstream invalidation applies (see artifacts cascade).
-2. **Stop** and explain which upstream approval is missing.
+1. For cross-repo sub-specs: re-fetch parent intent body and shared spec comment; if **either** is not `approved`, set this repo’s `intent/<slug>/spec.md` to `status: draft` in the same edit (clear approval fields when resetting).
+2. For single-repo: if intent is not `approved`, set local `spec.md` to `draft` when cascade applies ([docs/artifacts.md](docs/artifacts.md)).
+3. **Stop** and explain which upstream approval is missing.
+
+Cross-repo sub-spec use requires parent intent **and** shared spec comment both still `approved` — same gate as **spec** sub-spec path.
 
 Read `intent/<feature-slug>/summary.md` first for context.
 
