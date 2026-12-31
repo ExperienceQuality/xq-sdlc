@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build release archives
+        run: |
+          chmod +x scripts/package-release.sh
+          ./scripts/package-release.sh "${GITHUB_REF_NAME}"
+
+      - name: Smoke test package install
+        run: |
+          chmod +x scripts/test-release-package.sh
+          # test script builds its own tarball; run install-only from workflow artifact
+          WORK="$(mktemp -d)"
+          tar xzf "dist/xq-sdlc-${GITHUB_REF_NAME}.tar.gz" -C "$WORK"
+          CONSUMER="$(mktemp -d)"
+          git -C "$CONSUMER" init -q
+          git -C "$CONSUMER" config user.email 'ci@test'
+          git -C "$CONSUMER" config user.name 'ci'
+          touch "$CONSUMER/.gitkeep" && git -C "$CONSUMER" add .gitkeep && git -C "$CONSUMER" commit -q -m init
+          "$WORK/xq-sdlc-${GITHUB_REF_NAME}/install.sh" --dry-run "$CONSUMER"
+
+      - name: Upload release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/xq-sdlc-${{ github.ref_name }}.tar.gz
+            dist/xq-sdlc-${{ github.ref_name }}.zip
+          generate_release_notes: true

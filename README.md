@@ -15,26 +15,58 @@ Canonical artifact formats, approval rules, and paths: [docs/artifacts.md](docs/
 
 ## Install and update
 
-From a clone of this repository:
+### From a GitHub release (recommended)
+
+1. Open [Releases](https://github.com/ExperienceQuality/xq-sdlc/releases) and download `xq-sdlc-<version>.tar.gz` or `.zip` for the version you want.
+2. Extract (top-level folder is `xq-sdlc-<version>/` with `install.sh` at its root):
+
+   ```sh
+   tar xzf xq-sdlc-v1.0.1.tar.gz
+   ```
+
+3. Run the installer against your consumer repo (must be the root of a git repository):
+
+   ```sh
+   ./xq-sdlc-v1.0.1/install.sh /path/to/consumer-repo
+   ```
+
+Preview changes without writing files:
+
+```sh
+./xq-sdlc-v1.0.1/install.sh /path/to/consumer-repo --dry-run
+```
+
+Install into the current directory:
+
+```sh
+cd /path/to/consumer-repo
+/path/to/xq-sdlc-v1.0.1/install.sh
+```
+
+**Update:** download the newer release asset, extract, and re-run `install.sh` for each consumer repo. Framework-owned files are refreshed; repo-specific files (see below) are preserved.
+
+### From a git clone (development)
 
 ```sh
 /path/to/xq-sdlc/install.sh /path/to/consumer-repo
 ```
 
-Preview changes without writing files:
+Same options as above (`--dry-run`, default target = current directory). The clone must be a git checkout so `install.sh` can record version metadata; release tarballs ship a bundled `VERSION` file instead.
+
+### Building release archives locally
+
+Maintainers with a git checkout:
 
 ```sh
-/path/to/xq-sdlc/install.sh /path/to/consumer-repo --dry-run
+./scripts/package-release.sh v1.0.1   # or omit VERSION to use git describe
+ls dist/
 ```
 
-Install into the current directory (must be the root of a git repository or worktree):
+Smoke test packaging and a dry-run install from the tarball:
 
 ```sh
-cd /path/to/consumer-repo
-/path/to/xq-sdlc/install.sh
+./scripts/test-release-package.sh
 ```
-
-**Update:** check out the desired xq-sdlc version in your local clone, then re-run `install.sh` for each consumer repo. Framework-owned files are refreshed; repo-specific files (see below) are preserved.
 
 **After install:** run the **setup** skill in Claude Code (`/setup`) to fill in build, test, and lint commands in `.xq-sdlc/config.yml` and to add or extend `CLAUDE.md`.
 

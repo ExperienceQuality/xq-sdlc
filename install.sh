@@ -72,16 +72,34 @@ if ! GIT_TOP="$(git -C "$TARGET_ROOT" rev-parse --show-toplevel 2>/dev/null)"; t
 fi
 [ "$GIT_TOP" = "$TARGET_ROOT" ] || error "target must be the git repository root; use: $GIT_TOP"
 
-if ! SOURCE_SHA="$(git -C "$FRAMEWORK_ROOT" rev-parse HEAD 2>/dev/null)"; then
-  error "cannot determine xq-sdlc version: $FRAMEWORK_ROOT is not a git checkout"
-fi
-SOURCE_TAG="$(git -C "$FRAMEWORK_ROOT" describe --tags --always --dirty 2>/dev/null || true)"
-[ -n "$SOURCE_TAG" ] || error 'cannot determine xq-sdlc version from git describe'
-
 DIRTY=0
-if ! git -C "$FRAMEWORK_ROOT" diff --quiet HEAD -- 2>/dev/null \
-  || ! git -C "$FRAMEWORK_ROOT" diff --cached --quiet HEAD -- 2>/dev/null; then
-  DIRTY=1
+read_bundled_version() {
+  local vf="$1"
+  [ -f "$vf" ] || return 1
+  SOURCE_TAG="$(grep -E '^tag: ' "$vf" 2>/dev/null | sed 's/^tag: //' | head -1)"
+  SOURCE_SHA="$(grep -E '^commit: ' "$vf" 2>/dev/null | sed 's/^commit: //' | head -1)"
+  [ -n "$SOURCE_TAG" ] && [ -n "$SOURCE_SHA" ]
+}
+
+VERSION_FILE=''
+for candidate in VERSION FRAMEWORK_VERSION; do
+  if [ -f "$FRAMEWORK_ROOT/$candidate" ]; then
+    VERSION_FILE="$FRAMEWORK_ROOT/$candidate"
+    break
+  fi
+done
+
+if SOURCE_SHA="$(git -C "$FRAMEWORK_ROOT" rev-parse HEAD 2>/dev/null)"; then
+  SOURCE_TAG="$(git -C "$FRAMEWORK_ROOT" describe --tags --always --dirty 2>/dev/null || true)"
+  [ -n "$SOURCE_TAG" ] || error 'cannot determine xq-sdlc version from git describe'
+  if ! git -C "$FRAMEWORK_ROOT" diff --quiet HEAD -- 2>/dev/null \
+    || ! git -C "$FRAMEWORK_ROOT" diff --cached --quiet HEAD -- 2>/dev/null; then
+    DIRTY=1
+  fi
+elif [ -n "$VERSION_FILE" ] && read_bundled_version "$VERSION_FILE"; then
+  grep -qE '^dirty: true' "$VERSION_FILE" 2>/dev/null && DIRTY=1
+else
+  error "cannot determine xq-sdlc version: $FRAMEWORK_ROOT is not a git checkout and has no VERSION file"
 fi
 
 SKILLS_SRC="$FRAMEWORK_ROOT/skills"
