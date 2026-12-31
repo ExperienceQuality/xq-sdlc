@@ -51,6 +51,31 @@ On failure:
 
 If after **5** rounds any command still fails, **stop**, print remaining failures, and update **summary** with blockers. Do not claim verify passed.
 
+## Record for the Stop hook (#21)
+
+After the final round, write **`.xq-sdlc/last-verify.json`** (gitignored; install adds it to `.gitignore`):
+
+```json
+{
+  "passed": true,
+  "finished_at": "<ISO-8601 UTC>",
+  "tree_state": "<git HEAD>:clean|dirty",
+  "commit": "<git rev-parse HEAD>",
+  "rounds": 3,
+  "commands": {
+    "build": "pass",
+    "lint": "pass",
+    "test": "pass"
+  }
+}
+```
+
+- Set `passed` to `false` if any command failed after all rounds.
+- `tree_state` must match what the Stop hook computes: `git rev-parse HEAD`, then `:` + `dirty` if `git diff-index --quiet HEAD --` fails, else `clean`.
+- If not a git repo, omit verify recording and tell the person the Stop hook may not apply.
+
+The stage-gate **Stop** hook reads this file; do not skip writing it when verify finishes.
+
 ## Report (stdout / handoff message)
 
 Short structured report:
