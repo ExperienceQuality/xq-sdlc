@@ -148,6 +148,21 @@ files_equal() {
   [ -f "$1" ] && [ -f "$2" ] && cmp -s "$1" "$2"
 }
 
+find_hook_files() {
+  find "$HOOKS_SRC" -type f \
+    ! -name 'hooks.json' \
+    ! -name 'README.md' \
+    ! -name 'test_hooks.py' \
+    ! -path '*/__pycache__/*'
+}
+
+hook_install_relpath() {
+  local src="$1"
+  local tail="${src#"$HOOKS_SRC"/}"
+  tail="${tail#xq-sdlc/}"
+  printf '%s/%s' "$XQ_HOOKS_SUBDIR" "$tail"
+}
+
 copy_file() {
   local src="$1"
   local dest="$2"
@@ -161,7 +176,7 @@ copy_maybe_exec() {
   local src="$1"
   local dest="$2"
   copy_file "$src" "$dest"
-  if [ "$DRY_RUN" -eq 0 ] && { [ -x "$src" ] || case "$src" in *.sh) true ;; *) false ;; esac; }; then
+  if [ "$DRY_RUN" -eq 0 ] && { [ -x "$src" ] || case "$src" in *.sh|*.py) true ;; *) false ;; esac; }; then
     chmod +x "$dest" 2>/dev/null || true
   fi
 }
@@ -181,6 +196,43 @@ record_copy() {
   fi
 }
 
+ensure_gitignore_entries() {
+  local gi="$TARGET_ROOT/.gitignore"
+  local -a lines=(
+    '# xq-sdlc local state (hooks)'
+    '.xq-sdlc/last-verify.json'
+    '.xq-sdlc/stop-gate-state.json'
+  )
+  local missing=0 line
+  for line in "${lines[@]}"; do
+    case "$line" in
+      '#'* ) ;;
+      * )
+        if [ -f "$gi" ] && grep -Fxq "$line" "$gi" 2>/dev/null; then
+          :
+        else
+          missing=1
+        fi
+        ;;
+    esac
+  done
+  [ "$missing" -eq 1 ] || return 0
+  if [ "$DRY_RUN" -eq 1 ]; then
+    append_line SUMMARY_UPDATED '.gitignore (xq-sdlc local state lines)'
+    return 0
+  fi
+  if [ ! -f "$gi" ]; then
+    printf '%s\n' "${lines[@]}" >"$gi"
+    append_line SUMMARY_CREATED '.gitignore'
+    return 0
+  fi
+  {
+    printf '\n'
+    printf '%s\n' "${lines[@]}"
+  } >>"$gi"
+  append_line SUMMARY_UPDATED '.gitignore'
+}
+
 PLANNED_PATHS=''
 add_planned() { append_line PLANNED_PATHS "$1"; }
 
@@ -198,9 +250,9 @@ EOF
   done
   while IFS= read -r f; do
     [ -n "$f" ] || continue
-    add_planned "$XQ_HOOKS_SUBDIR/${f#"$HOOKS_SRC"/}"
+    add_planned "$(hook_install_relpath "$f")"
   done <<EOF
-$(find "$HOOKS_SRC" -type f ! -name 'hooks.json' ! -name 'README.md')
+$(find_hook_files)
 EOF
   while IFS= read -r f; do
     [ -n "$f" ] || continue
@@ -286,7 +338,7 @@ done
 
 while IFS= read -r src; do
   [ -n "$src" ] || continue
-  rel="$XQ_HOOKS_SUBDIR/${src#"$HOOKS_SRC"/}"
+  rel="$(hook_install_relpath "$src")"
   dest="$TARGET_ROOT/$rel"
   if [ ! -f "$dest" ]; then
     copy_maybe_exec "$src" "$dest"
@@ -298,7 +350,7 @@ while IFS= read -r src; do
     append_line SUMMARY_UPDATED "$rel"
   fi
 done <<EOF
-$(find "$HOOKS_SRC" -type f ! -name 'hooks.json' ! -name 'README.md')
+$(find_hook_files)
 EOF
 
 while IFS= read -r src; do
@@ -322,6 +374,8 @@ if [ ! -f "$TARGET_ROOT/$CONFIG_REL" ]; then
 else
   append_line SUMMARY_PRESERVED "$CONFIG_REL"
 fi
+
+ensure_gitignore_entries
 
 if [ "$HOOKS_REGISTERED" -eq 1 ]; then
   tmp_settings="$(merge_settings_to_temp "$SETTINGS_PATH" "$XQ_HOOK_ENTRIES")"
