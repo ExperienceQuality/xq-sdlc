@@ -37,11 +37,29 @@ class HookTestBase(unittest.TestCase):
         (self.project / "intent" / "feat-a").mkdir(parents=True)
         (self.project / ".xq-sdlc").mkdir(parents=True)
         self.env = {"CLAUDE_PROJECT_DIR": str(self.project)}
-        subprocess.run(["git", "init"], cwd=self.project, capture_output=True)
+        subprocess.run(
+            ["git", "init"],
+            cwd=self.project,
+            capture_output=True,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "config", "user.email", "hooks-test@example.com"],
+            cwd=self.project,
+            capture_output=True,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "config", "user.name", "hooks-test"],
+            cwd=self.project,
+            capture_output=True,
+            check=True,
+        )
         subprocess.run(
             ["git", "commit", "--allow-empty", "-m", "init"],
             cwd=self.project,
             capture_output=True,
+            check=True,
         )
 
     def tearDown(self) -> None:
