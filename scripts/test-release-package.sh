@@ -17,7 +17,8 @@ TARBALL="$REPO_ROOT/dist/xq-sdlc-${TEST_VERSION}.tar.gz"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/xq-sdlc-smoke.XXXXXX")"
 CONSUMER="$(mktemp -d "${TMPDIR:-/tmp}/xq-sdlc-consumer.XXXXXX")"
-cleanup() { rm -rf "$WORK" "$CONSUMER"; }
+INSTALL_LOG="$(mktemp "${TMPDIR:-/tmp}/xq-sdlc-install-log.XXXXXX")"
+cleanup() { rm -rf "$WORK" "$CONSUMER" "$INSTALL_LOG"; }
 trap cleanup EXIT
 
 tar xzf "$TARBALL" -C "$WORK"
@@ -33,5 +34,14 @@ touch "$CONSUMER/.gitkeep"
 git -C "$CONSUMER" add .gitkeep
 git -C "$CONSUMER" commit -q -m 'init'
 
-"$BUNDLE/install.sh" --dry-run "$CONSUMER" | grep -q '=== xq-sdlc install summary ==='
+if ! "$BUNDLE/install.sh" --dry-run "$CONSUMER" >"$INSTALL_LOG"; then
+  cat "$INSTALL_LOG" >&2
+  echo 'install.sh --dry-run failed' >&2
+  exit 1
+fi
+grep -q '=== xq-sdlc install summary ===' "$INSTALL_LOG" || {
+  echo 'install summary marker missing in dry-run output' >&2
+  cat "$INSTALL_LOG" >&2
+  exit 1
+}
 echo 'release package smoke test: ok'
