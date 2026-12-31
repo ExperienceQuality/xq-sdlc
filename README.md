@@ -7,7 +7,7 @@ Canonical artifact formats, approval rules, and paths: [docs/artifacts.md](docs/
 ## v1 scope
 
 - Vendored install via `install.sh` into a consumer repo’s `.claude/` (no marketplace, no plugin manifest).
-- Stage skills (vendored under `.claude/skills/`): **setup**, **intent**, **spec**, **plan**, **build**, **verify**.
+- Stage skills (vendored under `.claude/skills/`): **setup**, **intent**, **spec**, **spec-check**, **plan**, **build**, **verify**.
 - Hooks: stage gate and approval lock (registered when shipped in this repo).
 - Templates for `CLAUDE.md` and stage markdown files.
 
@@ -76,3 +76,7 @@ parent_repo: ExperienceQuality/.github
 ```
 
 `commands` are used by verify and the stage gate. `parent_repo` is the GitHub repository for cross-repo parent issues.
+
+### Cross-repo features (brief)
+
+When a feature spans repos, **intent** creates a parent issue in `parent_repo` (intent on the body; summary in a `<!-- xq-sdlc:summary -->` comment). **spec** drafts the shared spec comment (`<!-- xq-sdlc:spec -->`) after parent intent is approved, then per-repo **sub-spec** files (`intent/<slug>/spec.md` with `parent:`) after the shared spec is approved. **spec-check** compares sub-specs to the approved shared spec and reports gaps, overlaps, and mismatches on the parent issue. Each repo still runs **plan** → **build** → **verify** locally. Details: [docs/artifacts.md](docs/artifacts.md).
