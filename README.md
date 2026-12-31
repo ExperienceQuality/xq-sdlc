@@ -7,7 +7,7 @@ Canonical artifact formats, approval rules, and paths: [docs/artifacts.md](docs/
 ## v1 scope
 
 - Vendored install via `install.sh` into a consumer repo’s `.claude/` (no marketplace, no plugin manifest).
-- Skills for setup, intent, spec, plan, verify, and related flows (added incrementally).
+- Stage skills (vendored under `.claude/skills/`): **setup**, **intent**, **spec**, **plan**, **build**, **verify**.
 - Hooks: stage gate and approval lock (registered when shipped in this repo).
 - Templates for `CLAUDE.md` and stage markdown files.
 

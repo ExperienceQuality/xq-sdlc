@@ -1,0 +1,61 @@
+---
+name: build
+description: Implement xq-sdlc plan.md — code, tests, tick plan steps, update summary, hand off to verify. Use after plan exists; no PR, push, or merge.
+---
+
+# build
+
+Execute `intent/<feature-slug>/plan.md`: implement changes, add or update tests, mark steps complete, update **summary**, then hand off to **verify**.
+
+Work only inside **this** repository.
+
+## Agent rules (approval)
+
+Do not set any stage file to `status: approved`. You may tick checkboxes or edit `plan.md` body; if `plan.md` was `approved` and you change its content beyond step checkmarks, set `status: draft` in the same edit.
+
+## Prerequisites
+
+- `intent/<feature-slug>/plan.md` exists with ordered steps.
+- Read `intent/<feature-slug>/summary.md` first.
+
+## Upstream gate
+
+Before coding, confirm still valid per [docs/artifacts.md](docs/artifacts.md):
+
+| Check | Action if failed |
+|-------|------------------|
+| `spec.md` still `approved` | Set spec to `draft`, **stop**, explain upstream |
+| Single-repo intent still `approved` | **stop** |
+| Cross-repo: parent intent + shared spec + sub-spec still `approved` | **stop** |
+
+If `plan.md` is missing or empty steps, **stop** and ask the person to run **plan**.
+
+## Workflow
+
+1. **Walk the plan** — Follow **Ordered steps** in order. For each step:
+   - Implement code per spec and plan.
+   - Add or update **tests** for changed behavior (new tests preferred).
+   - Record completion in `plan.md` (e.g. checkbox prefix `[x]` on the step line, or a short “Done:” note under the step — stay consistent within the file).
+   - Run targeted verification from the plan’s **Verification** section when cheap; full gate is **verify**.
+
+2. **Existing tests** — Do **not** edit or delete existing tests merely to make the suite pass. Change existing tests **only** when the **spec** requires different behavior. If you must, document in `summary.md` under **Decisions in force** (what changed and why spec demanded it).
+
+3. **Scope** — Stay within spec and plan; do not expand scope.
+
+4. **`summary.md`** — Rewrite four sections: what was built, which plan steps are done, what remains, **Next: run verify**.
+
+5. **Handoff** — Tell the person to run the **verify** skill (`/verify` or equivalent). Do **not** open PRs, push, or merge (Deploy is out of v1 scope).
+
+## Summary format
+
+`# <feature-slug>: current state` with `Decisions in force`, `Done`, `Open`, `Next`.
+
+## Out of scope
+
+- Full build/lint/test loop (**verify**).
+- Weakening tests to get green.
+- Git push, PR creation, merge, CI changes.
+
+## Reference
+
+- Downstream: **verify** skill after build
