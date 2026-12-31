@@ -13,66 +13,72 @@ Canonical artifact formats, approval rules, and paths: [docs/artifacts.md](docs/
 
 **Non-goals for v1:** Cursor-specific packaging, automatic multi-repo updates, Windows installer, uninstaller.
 
-## Install and update
+## Requirements
 
-### From a GitHub release (recommended)
+| Activity | Requirements |
+| --- | --- |
+| Install (`install.sh`) | POSIX `sh`, `bash`, `git`, `curl`, `tar`, `jq`, and a SHA-256 tool (`sha256sum`, `shasum`, or `openssl`). Target must be a git repo **without** an existing `.xq-sdlc/` install. |
+| Upgrade (`update.sh`) | Same as install. Target must already have `.xq-sdlc/manifest` from a prior install. |
 
-1. Open [Releases](https://github.com/ExperienceQuality/xq-sdlc/releases) and download `xq-sdlc-<version>.tar.gz` or `.zip` for the version you want.
-2. Extract (top-level folder is `xq-sdlc-<version>/` with `install.sh` at its root):
+## Install
 
-   ```sh
-   tar xzf xq-sdlc-v1.0.1.tar.gz
-   ```
-
-3. Run the installer against your consumer repo (must be the root of a git repository):
-
-   ```sh
-   ./xq-sdlc-v1.0.1/install.sh /path/to/consumer-repo
-   ```
-
-Preview changes without writing files:
+From the **consumer repository root**:
 
 ```sh
-./xq-sdlc-v1.0.1/install.sh /path/to/consumer-repo --dry-run
+curl -LsSf https://github.com/ExperienceQuality/xq-sdlc/releases/download/v1.0.0/install.sh | sh -s -- --target . --version v1.0.0
 ```
 
-Install into the current directory:
+Non-interactive when xq-sdlc-managed paths are dirty (CI or piped stdin) — add `--yes`:
 
 ```sh
-cd /path/to/consumer-repo
-/path/to/xq-sdlc-v1.0.1/install.sh
+curl -LsSf https://github.com/ExperienceQuality/xq-sdlc/releases/download/v1.0.0/install.sh | sh -s -- --target . --version v1.0.0 --yes
 ```
 
-**Update:** download the newer release asset, extract, and re-run `install.sh` for each consumer repo. Framework-owned files are refreshed; repo-specific files (see below) are preserved.
-
-### From a git clone (development)
+Local archive (after building or downloading `xq-sdlc-vX.Y.Z.tar.gz` and its `.sha256`):
 
 ```sh
-/path/to/xq-sdlc/install.sh /path/to/consumer-repo
+bash install.sh --target . --version v1.0.0 --archive xq-sdlc-v1.0.0.tar.gz --checksum xq-sdlc-v1.0.0.tar.gz.sha256
 ```
 
-Same options as above (`--dry-run`, default target = current directory). The clone must be a git checkout so `install.sh` can record version metadata; release tarballs ship a bundled `VERSION` file instead.
+`install.sh` refuses to run when `.xq-sdlc/manifest` already exists — use `update.sh` to upgrade.
 
-### Building release archives locally
+### `install.sh` flags
 
-Maintainers with a git checkout:
+| Flag | Meaning |
+| --- | --- |
+| `--target PATH` | Repository root (required). |
+| `--version vX.Y.Z` | Release tag (required). |
+| `--repo OWNER/REPO` | Default `ExperienceQuality/xq-sdlc`. |
+| `--archive` / `--checksum` | Local tarball + checksum instead of download. |
+| `--dry-run` | Preflight + summary only; write nothing. |
+| `--yes` | Proceed when uncommitted changes overlap xq-sdlc-managed paths. |
+| `--help` | Usage. |
+
+## Upgrade
 
 ```sh
-./scripts/package-release.sh v1.0.1   # or omit VERSION to use git describe
+curl -LsSf https://github.com/ExperienceQuality/xq-sdlc/releases/download/v1.0.0/update.sh | sh -s -- --target . --version v1.0.0
+```
+
+`update.sh` downloads the same release bundle as `install.sh`, verifies SHA-256, and re-applies framework-owned files. It exits immediately when the consumer is already at `--version`. Preserved paths are unchanged (see below).
+
+## After install
+
+Run the **setup** skill in Claude Code (`/setup`) to fill in build, test, and lint commands in `.xq-sdlc/config.yml` and to add or extend `CLAUDE.md`.
+
+Installed version is recorded in `.xq-sdlc/VERSION` in the consumer repo.
+
+### Building release assets locally
+
+Maintainers (git checkout):
+
+```sh
+./scripts/package-release.sh --version v1.0.1
+./scripts/test-release-package.sh
 ls dist/
 ```
 
-Smoke test packaging and a dry-run install from the tarball:
-
-```sh
-./scripts/test-release-package.sh
-```
-
-**After install:** run the **setup** skill in Claude Code (`/setup`) to fill in build, test, and lint commands in `.xq-sdlc/config.yml` and to add or extend `CLAUDE.md`.
-
-**Prerequisites:** `bash`, `git`, and `jq` (for merging hook entries into `.claude/settings.json`).
-
-Installed version is recorded in `.xq-sdlc/VERSION` in the consumer repo.
+Produces `install.sh`, `update.sh`, `xq-sdlc-<version>.tar.gz`, and checksum file for upload to [GitHub Releases](https://github.com/ExperienceQuality/xq-sdlc/releases).
 
 ## Source layout → consumer paths
 

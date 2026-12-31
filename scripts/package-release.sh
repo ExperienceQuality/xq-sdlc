@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
-# Build xq-sdlc release archives (tar.gz + zip) for distribution without git clone.
+# Build release assets: tarball, checksum, standalone install.sh and update.sh.
 set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: package-release.sh [VERSION]
+Usage: package-release.sh --version vX.Y.Z
 
-Create dist/xq-sdlc-<VERSION>.tar.gz and .zip containing install.sh and the
-framework tree install.sh needs (plus docs/artifacts.md and bundled VERSION).
+Creates dist/:
+  install.sh
+  update.sh
+  xq-sdlc-<VERSION>.tar.gz
+  xq-sdlc-<VERSION>.tar.gz.sha256
 
-  VERSION   Release label (e.g. v1.0.1). Defaults to git describe or HEAD.
-
-Run from a git checkout so commit SHA can be recorded in VERSION.
+The tarball contains skills/, hooks/, templates/, docs/artifacts.md, VERSION,
+and scripts/framework-apply.sh (no standalone install.sh inside the bundle).
 EOF
+  exit 2
 }
 
 error() {
@@ -23,20 +26,34 @@ error() {
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-command -v git >/dev/null 2>&1 || error 'git is required'
-[ -f "$REPO_ROOT/install.sh" ] || error "missing install.sh at repo root"
+VERSION=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --version) VERSION="$2"; shift 2 ;;
+    -h|--help) usage ;;
+    *)
+      if [ -z "$VERSION" ]; then
+        VERSION="$1"
+        shift
+      else
+        error "unexpected argument: $1"
+      fi
+      ;;
+  esac
+done
 
-VERSION="${1:-}"
-if [ -z "$VERSION" ]; then
-  VERSION="$(git describe --tags --always --dirty 2>/dev/null || true)"
-  [ -n "$VERSION" ] || error 'could not determine VERSION; pass it as an argument'
+[ -n "$VERSION" ] || error '--version is required (e.g. v1.0.1)'
+
+if ! echo "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+  error "version must match vX.Y.Z, got $VERSION"
 fi
 
-COMMIT="$(git rev-parse HEAD 2>/dev/null)" || error 'not a git repository'
-
-for path in skills hooks templates docs/artifacts.md; do
+command -v git >/dev/null 2>&1 || error 'git is required'
+for path in install.sh update.sh scripts/framework-apply.sh skills hooks templates docs/artifacts.md; do
   [ -e "$REPO_ROOT/$path" ] || error "missing required path: $path"
 done
+
+COMMIT="$(git rev-parse HEAD 2>/dev/null)" || error 'not a git repository'
 
 STAGING="$(mktemp -d "${TMPDIR:-/tmp}/xq-sdlc-pkg.XXXXXX")"
 cleanup() { rm -rf "$STAGING"; }
@@ -44,10 +61,10 @@ trap cleanup EXIT
 
 PKG_NAME="xq-sdlc-${VERSION}"
 PKG_DIR="$STAGING/$PKG_NAME"
-mkdir -p "$PKG_DIR/docs"
+mkdir -p "$PKG_DIR/docs" "$PKG_DIR/scripts"
 
-cp "$REPO_ROOT/install.sh" "$PKG_DIR/"
-chmod +x "$PKG_DIR/install.sh"
+cp "$REPO_ROOT/scripts/framework-apply.sh" "$PKG_DIR/scripts/"
+chmod +x "$PKG_DIR/scripts/framework-apply.sh"
 cp -R "$REPO_ROOT/skills" "$REPO_ROOT/hooks" "$REPO_ROOT/templates" "$PKG_DIR/"
 cp "$REPO_ROOT/docs/artifacts.md" "$PKG_DIR/docs/"
 
@@ -67,17 +84,34 @@ DIST="$REPO_ROOT/dist"
 mkdir -p "$DIST"
 
 TARBALL="$DIST/${PKG_NAME}.tar.gz"
-ZIPFILE="$DIST/${PKG_NAME}.zip"
+CHECKSUM="$DIST/${PKG_NAME}.tar.gz.sha256"
 
 (
   cd "$STAGING"
   tar czf "$TARBALL" "$PKG_NAME"
-  if command -v zip >/dev/null 2>&1; then
-    zip -rq "$ZIPFILE" "$PKG_NAME"
-  else
-    error 'zip is required to build the .zip release asset'
-  fi
 )
 
+if command -v sha256sum >/dev/null 2>&1; then
+  sha256sum "$TARBALL" | awk '{print $1}' >"$CHECKSUM"
+elif command -v shasum >/dev/null 2>&1; then
+  shasum -a 256 "$TARBALL" | awk '{print $1}' >"$CHECKSUM"
+else
+  openssl dgst -sha256 "$TARBALL" | awk '{print $NF}' >"$CHECKSUM"
+fi
+
+if command -v sha256sum >/dev/null 2>&1; then
+  ACTUAL="$(sha256sum "$TARBALL" | awk '{print $1}')"
+elif command -v shasum >/dev/null 2>&1; then
+  ACTUAL="$(shasum -a 256 "$TARBALL" | awk '{print $1}')"
+else
+  ACTUAL="$(openssl dgst -sha256 "$TARBALL" | awk '{print $NF}')"
+fi
+[ "$(cat "$CHECKSUM")" = "$ACTUAL" ] || error 'checksum self-check failed'
+
+cp "$REPO_ROOT/install.sh" "$REPO_ROOT/update.sh" "$DIST/"
+chmod +x "$DIST/install.sh" "$DIST/update.sh"
+
+printf 'Wrote %s\n' "$DIST/install.sh"
+printf 'Wrote %s\n' "$DIST/update.sh"
 printf 'Wrote %s\n' "$TARBALL"
-printf 'Wrote %s\n' "$ZIPFILE"
+printf 'Wrote %s\n' "$CHECKSUM"
