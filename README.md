@@ -1,3 +1,64 @@
 # xq-sdlc
 
-Stage-gated SDLC artifacts for Experience Quality repos. Canonical v1 formats and approval rules: [docs/artifacts.md](docs/artifacts.md).
+Stage-gated SDLC framework for Experience Quality repos. Agents and skills move work through **intent → spec → plan → build**, with human approval on stage artifacts before downstream steps run.
+
+Canonical artifact formats, approval rules, and paths: [docs/artifacts.md](docs/artifacts.md).
+
+## v1 scope
+
+- Vendored install via `install.sh` into a consumer repo’s `.claude/` (no marketplace, no plugin manifest).
+- Skills for setup, intent, spec, plan, verify, and related flows (added incrementally).
+- Hooks: stage gate and approval lock (registered when shipped in this repo).
+- Templates for `CLAUDE.md` and stage markdown files.
+
+**Non-goals for v1:** Cursor-specific packaging, automatic multi-repo updates, Windows installer, uninstaller.
+
+## Install and update
+
+From a clone of this repository:
+
+```sh
+/path/to/xq-sdlc/install.sh /path/to/consumer-repo
+```
+
+Preview changes without writing files:
+
+```sh
+/path/to/xq-sdlc/install.sh /path/to/consumer-repo --dry-run
+```
+
+Install into the current directory (must be the root of a git repository or worktree):
+
+```sh
+cd /path/to/consumer-repo
+/path/to/xq-sdlc/install.sh
+```
+
+**Update:** check out the desired xq-sdlc version in your local clone, then re-run `install.sh` for each consumer repo. Framework-owned files are refreshed; repo-specific files (see below) are preserved.
+
+**After install:** run the **setup** skill in Claude Code (`/setup`) to fill in build, test, and lint commands in `.xq-sdlc/config.yml` and to add or extend `CLAUDE.md`.
+
+**Prerequisites:** `bash`, `git`, and `jq` (for merging hook entries into `.claude/settings.json`).
+
+Installed version is recorded in `.xq-sdlc/VERSION` in the consumer repo.
+
+## Source layout → consumer paths
+
+Framework source lives at the **root** of the xq-sdlc repository. `install.sh` copies into the consumer repo as follows:
+
+| xq-sdlc source | Consumer destination | Notes |
+| --- | --- | --- |
+| `skills/<name>/` | `.claude/skills/<name>/` | Framework-owned; refreshed on update |
+| `hooks/*` (except `hooks.json`) | `.claude/hooks/xq-sdlc/` | Hook scripts; executable bit preserved |
+| `hooks/hooks.json` | merged into `.claude/settings.json` | xq-sdlc hook entries only; other settings preserved |
+| `templates/` | `.claude/xq-sdlc/templates/` | Includes starter `CLAUDE.md` template |
+| — | `intent/` | Created empty if missing |
+| `templates/config.yml` | `.xq-sdlc/config.yml` | Created only if missing (setup skill fills commands) |
+
+**Preserved on update (never overwritten by install):** `.xq-sdlc/config.yml` (once present), `intent/` contents, repo root `CLAUDE.md`, `.claude/settings.local.json`, and any skills or hooks not installed by xq-sdlc.
+
+Hook commands use `$CLAUDE_PROJECT_DIR` so they work regardless of the shell’s current working directory. See [Claude Code project settings](https://code.claude.com/docs/en/claude-directory) for how `.claude/settings.json` and `.claude/skills/` are loaded.
+
+## Repo artifacts (consumer)
+
+Per-feature files live under `intent/<feature-slug>/` (`intent.md`, `spec.md`, `plan.md`, `summary.md`). Repo settings live in `.xq-sdlc/config.yml`. Details: [docs/artifacts.md](docs/artifacts.md).
