@@ -266,7 +266,7 @@ merge_settings_to_temp() {
     def scrub_event($ev):
       if ($ev | type) != "array" then $ev else
         [$ev[] | if (.hooks? | type) == "array" then
-          .hooks |= [.hooks[] | select((.command? // "") | contains($marker) | not)]
+          .hooks |= map(select((.command? // "") | contains($marker) | not))
           | select(.hooks | length > 0)
         else . end]
       end;
