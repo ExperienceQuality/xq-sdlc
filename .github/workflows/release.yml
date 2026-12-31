@@ -1,0 +1,39 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build release assets
+        run: |
+          chmod +x scripts/package-release.sh scripts/test-release-package.sh install.sh update.sh
+          ./scripts/package-release.sh --version "${GITHUB_REF_NAME}"
+
+      - name: Smoke test install and update
+        run: ./scripts/test-release-package.sh
+
+      - name: Hook tests
+        run: python3 hooks/test_hooks.py
+
+      - name: Upload release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/install.sh
+            dist/update.sh
+            dist/xq-sdlc-${{ github.ref_name }}.tar.gz
+            dist/xq-sdlc-${{ github.ref_name }}.tar.gz.sha256
+          generate_release_notes: true
