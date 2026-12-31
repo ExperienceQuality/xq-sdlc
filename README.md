@@ -62,3 +62,17 @@ Hook commands use `$CLAUDE_PROJECT_DIR` so they work regardless of the shell’s
 ## Repo artifacts (consumer)
 
 Per-feature files live under `intent/<feature-slug>/` (`intent.md`, `spec.md`, `plan.md`, `summary.md`). Repo settings live in `.xq-sdlc/config.yml`. Details: [docs/artifacts.md](docs/artifacts.md).
+
+### `.xq-sdlc/config.yml`
+
+Written by `install.sh` (empty commands) and completed by the **setup** skill:
+
+```yaml
+commands:
+  build: <shell command>
+  test: <shell command>
+  lint: <shell command>
+parent_repo: ExperienceQuality/.github
+```
+
+`commands` are used by verify and the stage gate. `parent_repo` is the GitHub repository for cross-repo parent issues.
