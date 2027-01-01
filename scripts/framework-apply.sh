@@ -180,6 +180,41 @@ ensure_gitignore_entries() {
   append_line SUMMARY_UPDATED '.gitignore'
 }
 
+target_ignores() { git -C "$TARGET_ROOT" check-ignore -q --no-index "$1" 2>/dev/null; }
+
+# A consumer rule such as `build/` also matches .claude/skills/build/, which
+# silently keeps that skill out of commits. Re-include only the skills affected.
+ensure_skills_not_ignored() {
+  local gi="$TARGET_ROOT/.gitignore"
+  local header='# xq-sdlc skills (keep tracked)'
+  local -a missing=()
+  local skill_dir rel line ignored
+  # If all of .claude/skills is ignored, that is the consumer's choice: only warn below.
+  if ! target_ignores "$XQ_SKILLS_PREFIX/.xq-sdlc-probe"; then
+    for skill_dir in "$SKILLS_SRC"/*; do
+      [ -d "$skill_dir" ] || continue
+      rel="$XQ_SKILLS_PREFIX/$(basename "$skill_dir")"
+      target_ignores "$rel/SKILL.md" || continue
+      for line in "!/$rel/" "!/$rel/**"; do
+        grep -Fxq "$line" "$gi" 2>/dev/null || missing+=("$line")
+      done
+    done
+  fi
+  if [ "${#missing[@]}" -gt 0 ]; then
+    if [ "$DRY_RUN" -eq 1 ]; then
+      append_line SUMMARY_UPDATED '.gitignore (re-include ignored xq-sdlc skills)'
+      return 0
+    fi
+    [ ! -s "$gi" ] || [ -z "$(tail -c1 "$gi")" ] || printf '\n' >>"$gi"
+    grep -Fxq "$header" "$gi" 2>/dev/null || printf '\n%s\n' "$header" >>"$gi"
+    printf '%s\n' "${missing[@]}" >>"$gi"
+    append_line SUMMARY_UPDATED '.gitignore (re-include ignored xq-sdlc skills)'
+  fi
+  ignored="$(printf '%s\n' "$PLANNED_PATHS" | grep . | git -C "$TARGET_ROOT" check-ignore --no-index --stdin 2>/dev/null || true)"
+  [ -z "$ignored" ] || append_line SUMMARY_NOTES "WARNING: git ignores these installed files, so they will not be committed:
+$ignored"
+}
+
 PLANNED_PATHS=''
 add_planned() { append_line PLANNED_PATHS "$1"; }
 
@@ -328,6 +363,7 @@ else
 fi
 
 ensure_gitignore_entries
+ensure_skills_not_ignored
 
 if [ "$HOOKS_REGISTERED" -eq 1 ]; then
   tmp_settings="$(merge_settings_to_temp "$SETTINGS_PATH" "$XQ_HOOK_ENTRIES")"

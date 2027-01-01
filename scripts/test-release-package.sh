@@ -36,7 +36,9 @@ git -C "$CONSUMER" init -q
 git -C "$CONSUMER" config user.email 'smoke@test'
 git -C "$CONSUMER" config user.name 'smoke'
 touch "$CONSUMER/.gitkeep"
-git -C "$CONSUMER" add .gitkeep
+# Common consumer rule that also matches .claude/skills/build/
+printf 'build/\n' >"$CONSUMER/.gitignore"
+git -C "$CONSUMER" add .gitkeep .gitignore
 git -C "$CONSUMER" commit -q -m 'init'
 
 if ! bash "$INSTALL_SH" --target "$CONSUMER" --version "$VER_OLD" \
@@ -62,9 +64,28 @@ if bash "$INSTALL_SH" --target "$CONSUMER" --version "$VER_OLD" \
 fi
 grep -q 'update.sh' "$INSTALL_LOG" || { echo 'expected update.sh hint' >&2; exit 1; }
 
-# Simulate an older install that did not ignore active-feature
-grep -v 'active-feature' "$CONSUMER/.gitignore" >"$INSTALL_LOG"
+assert_skills_committable() {
+  local skill name
+  git -C "$CONSUMER" add -A
+  for skill in "$REPO_ROOT"/skills/*/SKILL.md; do
+    name="$(basename "$(dirname "$skill")")"
+    git -C "$CONSUMER" ls-files --error-unmatch ".claude/skills/$name/SKILL.md" >/dev/null 2>&1 || {
+      echo "skill not committable after $1: $name" >&2
+      exit 1
+    }
+  done
+  git -C "$CONSUMER" check-ignore -q --no-index build/out.txt || {
+    echo "consumer build/ rule no longer works after $1" >&2
+    exit 1
+  }
+}
+assert_skills_committable install
+
+# Simulate an older install: active-feature not ignored, build skill ignored and never committed
+grep -vE 'active-feature|xq-sdlc skills|^!' "$CONSUMER/.gitignore" >"$INSTALL_LOG"
 cp "$INSTALL_LOG" "$CONSUMER/.gitignore"
+git -C "$CONSUMER" rm -rq --cached .claude/skills/build
+rm -rf "$CONSUMER/.claude/skills/build"
 
 # Consumer-owned paths to preserve across upgrade
 cat >"$CONSUMER/.xq-sdlc/config.yml" <<'EOF'
@@ -141,6 +162,8 @@ done
 while IFS= read -r hook; do
   [ -x "$CONSUMER/${hook#'${CLAUDE_PROJECT_DIR}/'}" ] || { echo "hook not runnable: $hook" >&2; exit 1; }
 done < <(jq -r '.hooks[][].hooks[].command' "$CONSUMER/.claude/settings.json")
+
+assert_skills_committable upgrade
 
 [ -z "$(grep . "$CONSUMER/.gitignore" | sort | uniq -d)" ] || { echo 'duplicate .gitignore lines after upgrade' >&2; exit 1; }
 for state in last-verify.json stop-gate-state.json active-feature; do
