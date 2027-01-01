@@ -10,6 +10,7 @@ FORCE_FIRST_INSTALL="${XQ_FORCE_FIRST_INSTALL:-0}"
 
 XQ_HOOKS_SUBDIR='.claude/hooks/xq-sdlc'
 XQ_TEMPLATES_SUBDIR='.claude/xq-sdlc/templates'
+XQ_DOCS_SUBDIR='.claude/xq-sdlc/docs'
 XQ_SKILLS_PREFIX='.claude/skills'
 MANIFEST_REL='.xq-sdlc/manifest'
 VERSION_REL='.xq-sdlc/VERSION'
@@ -59,12 +60,14 @@ HOOKS_SRC="$FRAMEWORK_ROOT/hooks"
 TEMPLATES_SRC="$FRAMEWORK_ROOT/templates"
 HOOKS_JSON_SRC="$HOOKS_SRC/hooks.json"
 CONFIG_TEMPLATE_SRC="$TEMPLATES_SRC/config.yml"
+ARTIFACTS_DOC_SRC="$FRAMEWORK_ROOT/docs/artifacts.md"
 
 [ -d "$SKILLS_SRC" ] || error "missing skills/: $SKILLS_SRC"
 [ -d "$HOOKS_SRC" ] || error "missing hooks/: $HOOKS_SRC"
 [ -d "$TEMPLATES_SRC" ] || error "missing templates/: $TEMPLATES_SRC"
 [ -f "$HOOKS_JSON_SRC" ] || error 'missing hooks/hooks.json'
 [ -f "$CONFIG_TEMPLATE_SRC" ] || error 'missing templates/config.yml'
+[ -f "$ARTIFACTS_DOC_SRC" ] || error 'missing docs/artifacts.md'
 jq empty <"$HOOKS_JSON_SRC" 2>/dev/null || error 'invalid JSON in source hooks/hooks.json'
 
 SUMMARY_CREATED=''
@@ -152,38 +155,28 @@ record_copy() {
 
 ensure_gitignore_entries() {
   local gi="$TARGET_ROOT/.gitignore"
-  local -a lines=(
-    '# xq-sdlc local state (hooks)'
-    '.xq-sdlc/last-verify.json'
-    '.xq-sdlc/stop-gate-state.json'
-  )
-  local missing=0 line
-  for line in "${lines[@]}"; do
-    case "$line" in
-      '#'* ) ;;
-      * )
-        if [ -f "$gi" ] && grep -Fxq "$line" "$gi" 2>/dev/null; then
-          :
-        else
-          missing=1
-        fi
-        ;;
-    esac
+  local header='# xq-sdlc local state (hooks)'
+  local -a missing=()
+  local line
+  for line in \
+    '.xq-sdlc/last-verify.json' \
+    '.xq-sdlc/stop-gate-state.json' \
+    '.xq-sdlc/active-feature'; do
+    grep -Fxq "$line" "$gi" 2>/dev/null || missing+=("$line")
   done
-  [ "$missing" -eq 1 ] || return 0
+  [ "${#missing[@]}" -gt 0 ] || return 0
   if [ "$DRY_RUN" -eq 1 ]; then
     append_line SUMMARY_UPDATED '.gitignore (xq-sdlc local state lines)'
     return 0
   fi
   if [ ! -f "$gi" ]; then
-    printf '%s\n' "${lines[@]}" >"$gi"
+    printf '%s\n' "$header" "${missing[@]}" >"$gi"
     append_line SUMMARY_CREATED '.gitignore'
     return 0
   fi
-  {
-    printf '\n'
-    printf '%s\n' "${lines[@]}"
-  } >>"$gi"
+  [ -z "$(tail -c1 "$gi")" ] || printf '\n' >>"$gi"
+  grep -Fxq "$header" "$gi" || printf '\n%s\n' "$header" >>"$gi"
+  printf '%s\n' "${missing[@]}" >>"$gi"
   append_line SUMMARY_UPDATED '.gitignore'
 }
 
@@ -214,6 +207,7 @@ EOF
   done <<EOF
 $(find "$TEMPLATES_SRC" -type f ! -name 'README.md')
 EOF
+  add_planned "$XQ_DOCS_SUBDIR/artifacts.md"
   add_planned "$VERSION_REL"
   add_planned "$MANIFEST_REL"
 }
@@ -316,6 +310,8 @@ while IFS= read -r src; do
 done <<EOF
 $(find "$TEMPLATES_SRC" -type f ! -name 'README.md')
 EOF
+
+record_copy "$ARTIFACTS_DOC_SRC" "$TARGET_ROOT/$XQ_DOCS_SUBDIR/artifacts.md" "$XQ_DOCS_SUBDIR/artifacts.md"
 
 if [ ! -d "$TARGET_ROOT/intent" ]; then
   [ "$DRY_RUN" -eq 0 ] && mkdir -p "$TARGET_ROOT/intent"

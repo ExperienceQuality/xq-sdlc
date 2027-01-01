@@ -14,6 +14,7 @@ intent/<feature-slug>/
   summary.md     # current-state summary for this repo’s part
 .xq-sdlc/
   config.yml     # repo settings written by the setup skill
+  active-feature # slug being worked on in this checkout (local, gitignored)
 ```
 
 | Path | When present |
@@ -99,7 +100,7 @@ When a person sets `status: approved`, they must set `approved_by` and `approved
 
 If an artifact is currently `approved` and its **content** changes (any edit that is not solely reverting status/metadata per below), then in the **same edit** `status` must become `draft` (and `approved_by` / `approved_at` should be cleared or updated consistently).
 
-**Machine check (files):** For a file whose previous revision had `status: approved`, a new revision is valid only if either (a) content is unchanged and `status` remains `approved`, or (b) content changed and `status` is `draft`, or (c) the only change is setting status to `draft` without other content changes.
+**Machine check (files):** For a file whose previous revision had `status: approved`, a new revision is valid only if either (a) content is unchanged and `status` remains `approved`, or (b) content changed and `status` is `draft`, or (c) the only change is setting status to `draft` without other content changes, or (d) the file is `plan.md` and only list-item checkboxes changed.
 
 ### Approval lock ([#24](https://github.com/ExperienceQuality/xq-sdlc/issues/24))
 
@@ -109,6 +110,8 @@ The approval lock hook enforces guardrails (not cryptographic proof of identity;
 2. **Approved files cannot be silently edited:** Blocks any edit to a file (or parent intent body / shared spec comment) that is currently `approved` unless that same edit sets `status` back to `draft`.
 
 An approved value is treated as a **person’s approval of the current content**; bypassing reset-by-edit is not allowed.
+
+**Exception, step progress:** in an approved `plan.md`, an edit that only adds, ticks, or clears list-item checkboxes (`1. [x] …`) is allowed and the plan stays approved. It records progress, not a change to the plan.
 
 ---
 
@@ -270,3 +273,4 @@ Exact stage values for each template are fixed in the template issue; frontmatte
 |------|--------|
 | 2026-12-30 | Initial canonical design per #8; reflects David’s decisions on approval lock, parent comment structure, and intent→draft cascade. |
 | 2026-12-30 | Approval-lock reset on approved edits: `status` must be `draft` only (#8 AC #3, #24); not `in-review`. |
+| 2027-01-01 | Step checkboxes may change in an approved `plan.md`; `.xq-sdlc/active-feature` names the feature the stage gate checks. |

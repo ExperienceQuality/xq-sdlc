@@ -62,6 +62,10 @@ if bash "$INSTALL_SH" --target "$CONSUMER" --version "$VER_OLD" \
 fi
 grep -q 'update.sh' "$INSTALL_LOG" || { echo 'expected update.sh hint' >&2; exit 1; }
 
+# Simulate an older install that did not ignore active-feature
+grep -v 'active-feature' "$CONSUMER/.gitignore" >"$INSTALL_LOG"
+cp "$INSTALL_LOG" "$CONSUMER/.gitignore"
+
 # Consumer-owned paths to preserve across upgrade
 cat >"$CONSUMER/.xq-sdlc/config.yml" <<'EOF'
 commands:
@@ -124,5 +128,23 @@ jq -e --arg m '.claude/hooks/xq-sdlc' '
   echo 'settings.json missing xq-sdlc hook commands after upgrade' >&2
   exit 1
 }
+
+# Every relative link in an installed skill must resolve
+for skill in "$CONSUMER"/.claude/skills/*/SKILL.md; do
+  while IFS= read -r link; do
+    [ -n "$link" ] || continue
+    [ -f "$(dirname "$skill")/$link" ] || { echo "broken link in $skill: $link" >&2; exit 1; }
+  done < <(grep -oE '\]\([^)#]+' "$skill" | sed 's/^](//' | grep -vE '^https?:' || true)
+done
+
+# Every registered hook must exist and be executable
+while IFS= read -r hook; do
+  [ -x "$CONSUMER/${hook#'${CLAUDE_PROJECT_DIR}/'}" ] || { echo "hook not runnable: $hook" >&2; exit 1; }
+done < <(jq -r '.hooks[][].hooks[].command' "$CONSUMER/.claude/settings.json")
+
+[ -z "$(grep . "$CONSUMER/.gitignore" | sort | uniq -d)" ] || { echo 'duplicate .gitignore lines after upgrade' >&2; exit 1; }
+for state in last-verify.json stop-gate-state.json active-feature; do
+  git -C "$CONSUMER" check-ignore -q ".xq-sdlc/$state" || { echo "not gitignored: $state" >&2; exit 1; }
+done
 
 echo 'release package smoke test: ok'
