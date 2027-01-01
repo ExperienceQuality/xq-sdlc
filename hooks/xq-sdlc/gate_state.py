@@ -32,6 +32,12 @@ def load_json(path: Path) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def set_baseline(state: dict[str, Any], session_id: str, tree: str) -> None:
+    """Record the code as it was when this session was first seen."""
+    sessions = {**(state.get("sessions") or {}), session_id: {"tree": tree, "started_at": now()}}
+    state["sessions"] = dict(list(sessions.items())[-MAX_SESSIONS:])
+
+
 def save_json(path: Path, data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

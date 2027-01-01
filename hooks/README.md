@@ -39,8 +39,8 @@ Denials use **exit code 2** and a message on stderr (Claude Code `PreToolUse` / 
 
 ### Verify gate (#21)
 
-- `record_verify.py` stores pass/fail and a hash of the code: every tracked or new file except ignored files, `intent/`, `.xq-sdlc/`, `docs/`, and Markdown outside code folders. Committing the same code keeps the record valid. Uncommitted edits inside a submodule are not seen.
-- `SessionStart` stores the same hash, so a session that changes no code can stop freely. `/clear` keeps the earlier baseline. Without a baseline, the gate is strict.
+- `record_verify.py` stores pass/fail and a hash of the code: every tracked or new file except ignored files, `.claude/settings.local.json`, `intent/`, `.xq-sdlc/`, `docs/`, and Markdown outside code folders. Committing the same code keeps the record valid. Uncommitted edits inside a submodule are not seen.
+- `SessionStart` stores the same hash, so a session that changes no code can stop freely. Every new session, including one from `/clear`, starts from the code as it is; resuming keeps the original baseline. If `SessionStart` did not run, the first `Stop` records the baseline instead of blocking.
 - `Stop` blocks when the code changed and has no passing verify, or when verify failed in this session.
 - After **3** consecutive blocks with no tree change, allows stop (anti-loop).
 

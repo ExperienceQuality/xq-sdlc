@@ -15,7 +15,15 @@ from common import (
     read_hook_input,
     working_tree_state,
 )
-from gate_state import STATE_FILE, VERIFY_FILE, load_json, now, parse_time, save_json
+from gate_state import (
+    STATE_FILE,
+    VERIFY_FILE,
+    load_json,
+    now,
+    parse_time,
+    save_json,
+    set_baseline,
+)
 
 MAX_CONSECUTIVE_BLOCKS = 3
 
@@ -24,11 +32,6 @@ def block_reason(
     tree: str, verify: dict[str, Any], baseline: Optional[dict[str, Any]]
 ) -> Optional[str]:
     """Why the session may not stop yet, or None when it may."""
-    if tree == FINGERPRINT_UNAVAILABLE:
-        return (
-            "xq-sdlc verify gate: git could not read the working tree, so the last verify "
-            "cannot be checked. Run `git status` to find the problem."
-        )
     if verify.get("passed") is True and verify.get("tree_state") == tree:
         return None
     if baseline and baseline.get("tree") == tree:
@@ -37,6 +40,11 @@ def block_reason(
         ) >= parse_time(baseline.get("started_at"))
         if not failed_this_session:
             return None
+    if tree == FINGERPRINT_UNAVAILABLE:
+        return (
+            "xq-sdlc verify gate: git could not read the working tree, so the last verify "
+            "cannot be checked. Run `git status` to find the problem."
+        )
     if verify.get("passed") is not True:
         return "xq-sdlc verify gate: no passing verify run on record. Run the **verify** skill."
     return (
@@ -56,7 +64,14 @@ def main() -> None:
     state = load_json(state_path)
     streak = int(state.get("consecutive_blocks", 0))
     streak_tree = state.get("tree_at_streak_start")
-    baseline = (state.get("sessions") or {}).get(hook_input.get("session_id"))
+    session_id = hook_input.get("session_id")
+    baseline = (state.get("sessions") or {}).get(session_id)
+    if session_id and baseline is None:
+        # SessionStart did not run for this session, for example because xq-sdlc was
+        # installed or upgraded during it. Gate changes from here on.
+        set_baseline(state, session_id, tree)
+        save_json(state_path, state)
+        sys.exit(0)
 
     reason = block_reason(tree, load_json(project / VERIFY_FILE), baseline)
     if reason is None:

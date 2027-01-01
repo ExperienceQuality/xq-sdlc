@@ -469,6 +469,8 @@ def shell_write_targets(command: str, cwd: Path) -> list[Path]:
 
 
 FINGERPRINT_UNAVAILABLE = "unavailable"
+# Claude Code writes this itself, for example when a person approves a permission prompt
+LOCAL_SETTINGS_FILE = ".claude/settings.local.json"
 
 
 def working_tree_state(project: Path) -> Optional[str]:
@@ -520,7 +522,7 @@ def working_tree_state(project: Path) -> Optional[str]:
         if not entry:
             continue
         rel = os.fsdecode(entry.partition(b"\t")[2])[len(prefix):]
-        if is_code_rel_path(rel):
+        if is_code_rel_path(rel) and rel != LOCAL_SETTINGS_FILE:
             digest.update(entry + b"\0")
     return f"sha256:{digest.hexdigest()}"
 
