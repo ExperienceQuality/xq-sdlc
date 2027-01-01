@@ -346,21 +346,25 @@ class StopGateTests(HookTestBase):
         self.assertIn("verify", r.stderr.lower())
 
     def test_allows_after_passing_verify(self) -> None:
+        self.start()
         self.verify()
         self.assertEqual(self.stop(), 0)
 
     def test_blocks_edit_to_already_dirty_file_after_verify(self) -> None:
+        self.start()
         self.code.write_text("x = 2\n", encoding="utf-8")
         self.verify()
         self.code.write_text("x = (\n", encoding="utf-8")
         self.assertEqual(self.stop(), 2)
 
     def test_blocks_new_untracked_file_after_verify(self) -> None:
+        self.start()
         self.verify()
         (self.project / "src" / "new.py").write_text("bad(\n", encoding="utf-8")
         self.assertEqual(self.stop(), 2)
 
     def test_commit_docs_intent_and_ignored_files_keep_verify_valid(self) -> None:
+        self.start()
         self.code.write_text("x = 2\n", encoding="utf-8")
         (self.project / "src" / "new.py").write_text("y = 1\n", encoding="utf-8")
         self.verify()
@@ -389,13 +393,34 @@ class StopGateTests(HookTestBase):
         self.code.write_text("x = 3\n", encoding="utf-8")
         self.assertEqual(self.stop(), 2)
 
-    def test_resume_and_clear_keep_the_baseline(self) -> None:
+    def test_new_session_is_not_gated_for_earlier_changes(self) -> None:
+        self.start()
+        self.verify()
+        self.code.write_text("x = 2\n", encoding="utf-8")
+        self.commit()
+        for source in ("startup", "clear", "fork"):
+            with self.subTest(source):
+                self.start(source, source=source)
+                self.assertEqual(self.stop(source), 0)
+
+    def test_missing_session_start_does_not_force_verify(self) -> None:
+        self.verify(test="fail")
+        self.code.write_text("x = 2\n", encoding="utf-8")
+        self.assertEqual(self.stop("unseen"), 0)
+        self.code.write_text("x = 3\n", encoding="utf-8")
+        self.assertEqual(self.stop("unseen"), 2)
+
+    def test_local_settings_are_not_code(self) -> None:
+        self.start()
+        (self.project / ".claude").mkdir()
+        (self.project / ".claude" / "settings.local.json").write_text("{}", encoding="utf-8")
+        self.assertEqual(self.stop(), 0)
+
+    def test_resume_keeps_the_baseline(self) -> None:
         self.start()
         self.code.write_text("x = 3\n", encoding="utf-8")
         self.start(source="resume")
         self.assertEqual(self.stop(), 2)
-        self.start("s2", source="clear")
-        self.assertEqual(self.stop("s2"), 2)
 
     def test_failed_verify_blocks_only_its_own_session(self) -> None:
         self.start()
@@ -405,6 +430,8 @@ class StopGateTests(HookTestBase):
         self.assertEqual(self.stop("s2"), 0)
 
     def test_anti_loop_allows_after_repeated_blocks(self) -> None:
+        self.start()
+        self.code.write_text("x = 2\n", encoding="utf-8")
         self.assertEqual([self.stop() for _ in range(4)], [2, 2, 2, 0])
 
 

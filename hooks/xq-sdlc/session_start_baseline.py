@@ -7,8 +7,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from common import FINGERPRINT_UNAVAILABLE, project_dir, read_hook_input, working_tree_state
-from gate_state import MAX_SESSIONS, STATE_FILE, load_json, now, save_json
+from common import project_dir, read_hook_input, working_tree_state
+from gate_state import STATE_FILE, load_json, save_json, set_baseline
 
 
 def main() -> None:
@@ -19,23 +19,14 @@ def main() -> None:
     project = project_dir(hook_input)
     state_path = project / STATE_FILE
     state = load_json(state_path)
-    sessions = state.get("sessions") or {}
-    if session_id in sessions:
+    if session_id in (state.get("sessions") or {}):
         # Resumed or compacted: keep the original baseline
         sys.exit(0)
 
-    baseline = None
-    if hook_input.get("source") != "startup" and sessions:
-        # /clear and forks continue earlier work, which may still need verifying
-        baseline = list(sessions.values())[-1]
-    if baseline is None:
-        tree = working_tree_state(project)
-        if tree is None or tree == FINGERPRINT_UNAVAILABLE:
-            sys.exit(0)
-        baseline = {"tree": tree, "started_at": now()}
-
-    sessions[session_id] = baseline
-    state["sessions"] = dict(list(sessions.items())[-MAX_SESSIONS:])
+    tree = working_tree_state(project)
+    if tree is None:
+        sys.exit(0)
+    set_baseline(state, session_id, tree)
     save_json(state_path, state)
 
 
