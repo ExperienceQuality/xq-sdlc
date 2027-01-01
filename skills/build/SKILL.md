@@ -11,16 +11,17 @@ Work only inside **this** repository.
 
 ## Agent rules (approval)
 
-Do not set any stage file to `status: approved`. You may tick checkboxes or edit `plan.md` body; if `plan.md` was `approved` and you change its content beyond step checkmarks, set `status: draft` in the same edit.
+Do not set any stage file to `status: approved`. In an `approved` `plan.md` you may add or tick step checkboxes with the Edit tool and it stays approved; any other change must set `status: draft` in the same edit.
 
 ## Prerequisites
 
 - `intent/<feature-slug>/plan.md` exists with ordered steps.
 - Read `intent/<feature-slug>/summary.md` first.
+- Write the feature slug, alone, to `.xq-sdlc/active-feature` (gitignored) so the stage gate checks the right spec.
 
 ## Upstream gate
 
-Before coding, confirm still valid per [docs/artifacts.md](docs/artifacts.md):
+Before coding, confirm still valid per [.claude/xq-sdlc/docs/artifacts.md](../../xq-sdlc/docs/artifacts.md):
 
 | Check | Action if failed |
 |-------|------------------|
@@ -35,7 +36,7 @@ If `plan.md` is missing or empty steps, **stop** and ask the person to run **pla
 1. **Walk the plan** — Follow **Ordered steps** in order. For each step:
    - Implement code per spec and plan.
    - Add or update **tests** for changed behavior (new tests preferred).
-   - Record completion in `plan.md` (e.g. checkbox prefix `[x]` on the step line, or a short “Done:” note under the step — stay consistent within the file).
+   - Record completion in `plan.md` by ticking the step’s checkbox (`1. [x] …`). Put notes in `summary.md`, not in the plan.
    - Run targeted verification from the plan’s **Verification** section when cheap; full gate is **verify**.
 
 2. **Existing tests** — Do **not** edit or delete existing tests merely to make the suite pass. Change existing tests **only** when the **spec** requires different behavior. If you must, document in `summary.md` under **Decisions in force** (what changed and why spec demanded it).

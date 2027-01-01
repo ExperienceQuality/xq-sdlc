@@ -17,27 +17,29 @@ Canonical artifact formats, approval rules, and paths: [docs/artifacts.md](docs/
 
 | Activity | Requirements |
 | --- | --- |
-| Install (`install.sh`) | POSIX `sh`, `bash`, `git`, `curl`, `tar`, `jq`, and a SHA-256 tool (`sha256sum`, `shasum`, or `openssl`). Target must be a git repo **without** an existing `.xq-sdlc/` install. |
+| Install (`install.sh`) | POSIX `sh`, `bash`, `git`, `curl`, `tar`, `jq`, `python3` 3.9+ (hooks), and a SHA-256 tool (`sha256sum`, `shasum`, or `openssl`). Target must be a git repo **without** an existing `.xq-sdlc/` install. |
 | Upgrade (`update.sh`) | Same as install. Target must already have `.xq-sdlc/manifest` from a prior install. |
 
 ## Install
 
-From the **consumer repository root**:
+From the **consumer repository root**. The first line looks up the latest release; to pin one, set `XQ_VERSION` to a tag from [Releases](https://github.com/ExperienceQuality/xq-sdlc/releases) instead (v1.0.2 or later).
 
 ```sh
-curl -LsSf https://github.com/ExperienceQuality/xq-sdlc/releases/download/v1.0.0/install.sh | sh -s -- --target . --version v1.0.0
+XQ_VERSION="$(basename "$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/ExperienceQuality/xq-sdlc/releases/latest)")"
+curl -LsSf "https://github.com/ExperienceQuality/xq-sdlc/releases/download/$XQ_VERSION/install.sh" | sh -s -- --target . --version "$XQ_VERSION"
 ```
 
 Non-interactive when xq-sdlc-managed paths are dirty (CI or piped stdin) — add `--yes`:
 
 ```sh
-curl -LsSf https://github.com/ExperienceQuality/xq-sdlc/releases/download/v1.0.0/install.sh | sh -s -- --target . --version v1.0.0 --yes
+XQ_VERSION="$(basename "$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/ExperienceQuality/xq-sdlc/releases/latest)")"
+curl -LsSf "https://github.com/ExperienceQuality/xq-sdlc/releases/download/$XQ_VERSION/install.sh" | sh -s -- --target . --version "$XQ_VERSION" --yes
 ```
 
 Local archive (after building or downloading `xq-sdlc-vX.Y.Z.tar.gz` and its `.sha256`):
 
 ```sh
-bash install.sh --target . --version v1.0.0 --archive xq-sdlc-v1.0.0.tar.gz --checksum xq-sdlc-v1.0.0.tar.gz.sha256
+bash install.sh --target . --version vX.Y.Z --archive xq-sdlc-vX.Y.Z.tar.gz --checksum xq-sdlc-vX.Y.Z.tar.gz.sha256
 ```
 
 `install.sh` refuses to run when `.xq-sdlc/manifest` already exists — use `update.sh` to upgrade.
@@ -57,7 +59,8 @@ bash install.sh --target . --version v1.0.0 --archive xq-sdlc-v1.0.0.tar.gz --ch
 ## Upgrade
 
 ```sh
-curl -LsSf https://github.com/ExperienceQuality/xq-sdlc/releases/download/v1.0.0/update.sh | sh -s -- --target . --version v1.0.0
+XQ_VERSION="$(basename "$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/ExperienceQuality/xq-sdlc/releases/latest)")"
+curl -LsSf "https://github.com/ExperienceQuality/xq-sdlc/releases/download/$XQ_VERSION/update.sh" | sh -s -- --target . --version "$XQ_VERSION"
 ```
 
 `update.sh` downloads the same release bundle as `install.sh`, verifies SHA-256, and re-applies framework-owned files. It exits immediately when the consumer is already at `--version`. Preserved paths are unchanged (see below).
@@ -89,6 +92,7 @@ Framework source lives at the **root** of the xq-sdlc repository. `install.sh` c
 | `skills/<name>/` | `.claude/skills/<name>/` | Framework-owned; refreshed on update |
 | `hooks/*` (except `hooks.json`) | `.claude/hooks/xq-sdlc/` | Hook scripts; executable bit preserved |
 | `hooks/hooks.json` | merged into `.claude/settings.json` | xq-sdlc hook entries only; other settings preserved |
+| `docs/artifacts.md` | `.claude/xq-sdlc/docs/artifacts.md` | Artifact and approval rules the skills link to |
 | `templates/` | `.claude/xq-sdlc/templates/` | Includes starter `CLAUDE.md` template |
 | — | `intent/` | Created empty if missing |
 | `templates/config.yml` | `.xq-sdlc/config.yml` | Created only if missing (setup skill fills commands) |
