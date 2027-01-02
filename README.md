@@ -7,7 +7,7 @@ Canonical artifact formats, approval rules, and paths: [docs/artifacts.md](docs/
 ## v1 scope
 
 - Vendored install via `install.sh` into a consumer repo’s `.claude/` (no marketplace, no plugin manifest).
-- Stage skills (vendored under `.claude/skills/`): **setup**, **intent**, **spec**, **spec-check**, **plan**, **build**, **verify**.
+- Stage skills (vendored under `.claude/skills/`): **setup**, **intent**, **spec**, **spec-check**, **plan**, **build**, **verify**. After the PR merges, **finish** removes the feature worktree, checks out main, pulls, and deletes the local feature branch.
 - Hooks: stage gate and approval lock (registered when shipped in this repo).
 - Templates for `CLAUDE.md` and stage markdown files.
 
