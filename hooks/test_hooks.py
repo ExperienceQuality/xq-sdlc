@@ -416,6 +416,20 @@ class StopGateTests(HookTestBase):
         (self.project / ".claude" / "settings.local.json").write_text("{}", encoding="utf-8")
         self.assertEqual(self.stop(), 0)
 
+    def test_generated_xcode_files_do_not_count_as_code(self) -> None:
+        proj = self.project / "App.xcodeproj"
+        proj.mkdir()
+        (proj / "project.pbxproj").write_text("old\n", encoding="utf-8")
+        (self.project / "project.yml").write_text("name: App\n", encoding="utf-8")
+        self.commit()
+        self.start()
+        (proj / "project.pbxproj").write_text("regenerated\n", encoding="utf-8")
+        self.commit()
+        self.assertEqual(self.stop(), 0)
+        (self.project / "project.yml").write_text("name: App2\n", encoding="utf-8")
+        self.commit()
+        self.assertEqual(self.stop(), 2)
+
     def test_resume_keeps_the_baseline(self) -> None:
         self.start()
         self.code.write_text("x = 3\n", encoding="utf-8")
